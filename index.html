@@ -460,6 +460,7 @@ function calc() {
     p.items.forEach(i => {
       const on = Object.keys(i.opts), e = m[i.name];
       i.label = i.name + (on.length ? ' (' + on.map(o => o + (i.opts[o] > 1 ? '×' + i.opts[o] : '')).join(', ') + ')' : '');
+      let unitPrice = -1;
       if (!e) {
         const k = (i.ctx || '') + '\u0001' + i.name;
         if (!unk.has(k)) unk.set(k, { name: i.name, ctx: i.ctx || '' });
@@ -467,16 +468,21 @@ function calc() {
       } else {
         const per = on.reduce((a, o) => a + priceFor(e.opts[o], i.opts[o]), 0);
         i.base = priceFor(e, i.qty); i.optAmt = i.qty * per; i.amt = i.base + i.optAmt; p.sum += i.amt;
+        unitPrice = (e.price || 0) + on.reduce((a, o) => a + ((e.opts[o] && e.opts[o].price) || 0) * (i.opts[o] || 1), 0);
       }
-      
+
       let summaryKey = i.label;
       if (i.notes && i.notes.length > 0) {
         summaryKey += ' [요청: ' + i.notes.join(', ') + ']';
       }
-      
-      const t = totals[summaryKey] || (totals[summaryKey] = { qty: 0, amt: 0, miss: false });
+
+      const t = totals[summaryKey] || (totals[summaryKey] = { qty: 0, amt: 0, miss: false, unitPrice });
       t.qty += i.qty;
-      if (i.amt === null) t.miss = true; else t.amt += i.amt;
+      if (i.amt === null) t.miss = true;
+      else {
+        t.amt += i.amt;
+        if (unitPrice > t.unitPrice) t.unitPrice = unitPrice;
+      }
     });
     grand += p.sum;
   });
@@ -568,7 +574,11 @@ function renderResult() {
       return `<tr><td style="white-space:nowrap;padding-right:10px">${esc(p.name)}</td><td>${parts.join('<br>')}</td></tr>`;
     }).join('') + '</table></div>';
   }
-  h += '<div class="card"><h2>메뉴별 합계</h2><table>' + Object.keys(totals).map(n =>
+  const sortedKeys = Object.keys(totals).sort((a, b) => {
+    const diff = (totals[b].unitPrice ?? -1) - (totals[a].unitPrice ?? -1);
+    return diff !== 0 ? diff : totals[b].amt - totals[a].amt;
+  });
+  h += '<div class="card"><h2>메뉴별 합계</h2><table>' + sortedKeys.map(n =>
     `<tr><td>${esc(n)}</td><td class="n">${totals[n].qty}개</td><td class="n">${totals[n].miss ? '<span class="unk">미등록 포함</span>' : won(totals[n].amt)}</td></tr>`).join('') + '</table>' +
     `<div class="total">총 ${people.length}명 · ${won(grand)}${hasMiss ? ' <span class="unk">(미등록 제외)</span>' : ''}</div>
      <div class="row" style="justify-content:flex-end;margin-top:8px">
@@ -577,8 +587,7 @@ function renderResult() {
        <span id="copied" class="ok"></span>
      </div></div>`;
   el.innerHTML = h;
-}
-function resultText() {
+}function resultText() {
   const { people, grand } = last;
   const lines = people.map(p => `${p.name}: ${p.items.map(i => i.label + (i.qty > 1 ? ' x' + i.qty : '') + (i.notes.length ? ' [' + i.notes.join(', ') + ']' : '')).join(', ')} = ${won(p.sum)}${p.miss ? ' (미등록 제외)' : ''}${p.notes.length ? ' [요청: ' + p.notes.join(', ') + ']' : ''}${isOver(p.sum) ? ' ⚠ ' + won(p.sum - state.limit) + ' 초과' : ''}`);
   lines.push('', `총 ${people.length}명 ${won(grand)}${state.limit > 0 ? ' / 총 한도 ' + won(state.limit * people.length) : ''}`);
