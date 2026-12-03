@@ -854,6 +854,31 @@ $('result').addEventListener('click', async e => {
   }
 });
 
+// ===== 작성 중인 주문 입력 임시 저장 (브라우저를 껐다 켜도 유지) =====
+// Supabase 공유 데이터와 섞이지 않도록 이 브라우저 전용(localStorage)으로 따로 저장합니다.
+const DRAFT_KEY = 'orderCalc.draft.v1';
+function saveDraft() {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      input: $('input').value,
+      nameFirst: $('nameFirst').checked
+    }));
+  } catch (e) {}
+}
+function loadDraft() {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT_KEY));
+    if (d) {
+      $('input').value = typeof d.input === 'string' ? d.input : '';
+      $('nameFirst').checked = !!d.nameFirst;
+    }
+  } catch (e) {}
+}
+$('input').addEventListener('input', saveDraft);
+$('nameFirst').addEventListener('change', saveDraft);
+window.addEventListener('pagehide', saveDraft);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveDraft(); });
+
 // 초기 실행 및 데이터 로드
 (async () => {
   await load();
@@ -862,6 +887,8 @@ $('result').addEventListener('click', async e => {
   renderMenu();
   renderNotes();
   renderHistory();
+  loadDraft();
+  if ($('input').value.trim()) calc(); // 복원된 주문으로 결과도 다시 계산
 })();
 </script>
 </body>
