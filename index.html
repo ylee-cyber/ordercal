@@ -492,7 +492,11 @@ function calc() {
     });
     grand += p.sum;
   });
-  groups.forEach(g => { g.sum = g.people.reduce((sum, p) => sum + p.sum, 0); });
+  groups.forEach(g => {
+    g.sum = g.people.reduce((sum, p) => sum + p.sum, 0);
+    g.limit = state.limit * g.people.length;
+    g.over = state.limit > 0 && g.sum > g.limit;
+  });
   last = { people, totals, grand, groups };
   unkList = [...unk.values()];
   renderUnknown(); renderResult();
@@ -570,10 +574,13 @@ function renderResult() {
   if (!last || !last.people.length) { el.innerHTML = ''; return; }
   const { people, totals, grand } = last;
   const hasMiss = people.some(p => p.miss);
-  let h = summaryHtml(people, grand, hasMiss) + last.groups.map(g => `<div class="detail"><b>${esc(g.label)} 부분합</b><span style="float:right;font-weight:700">${won(g.sum)}</span></div>` + g.people.map(p => `<div class="card${isOver(p.sum) ? ' overc' : ''}"><div class="person"><span>${esc(p.name)}${isOver(p.sum) ? '<span class="badge">초과</span>' : ''}</span><span>${won(p.sum)}${p.miss ? ' <span class="unk">(미등록 제외)</span>' : ''}</span></div>${barHtml(budget(p.sum, state.limit), '인당 한도 ' + won(state.limit))}` +
-    (p.items.length ? '<table>' + p.items.map(i =>
-      `<tr><td>${esc(i.label)}${i.qty > 1 ? ' × ' + i.qty : ''}${i.notes.length ? `<div class="note">└ 요청: ${esc(i.notes.join(', '))}</div>` : ''}${i.optAmt ? `<div class="sub">기본 ${won(i.base)} + 옵션 ${won(i.optAmt)}</div>` : ''}</td><td class="n">${i.amt === null ? '<span class="unk">가격 미등록</span>' : won(i.amt)}</td></tr>`).join('') + '</table>'
-      : '<div class="sub">주문 내용을 찾지 못했습니다.</div>') + (p.notes.length ? `<div class="note">요청: ${esc(p.notes.join(', '))}</div>` : '') + '</div>').join('')).join('');
+  let h = summaryHtml(people, grand, hasMiss) + last.groups.map(g => {
+    const orders = g.people.map(p => `<div class="card${isOver(p.sum) ? ' overc' : ''}"><div class="person"><span>${esc(p.name)}${isOver(p.sum) ? '<span class="badge">초과</span>' : ''}</span><span>${won(p.sum)}${p.miss ? ' <span class="unk">(미등록 제외)</span>' : ''}</span></div>${barHtml(budget(p.sum, state.limit), '인당 한도 ' + won(state.limit))}` +
+      (p.items.length ? '<table>' + p.items.map(i =>
+        `<tr><td>${esc(i.label)}${i.qty > 1 ? ' × ' + i.qty : ''}${i.notes.length ? `<div class="note">└ 요청: ${esc(i.notes.join(', '))}</div>` : ''}${i.optAmt ? `<div class="sub">기본 ${won(i.base)} + 옵션 ${won(i.optAmt)}</div>` : ''}</td><td class="n">${i.amt === null ? '<span class="unk">가격 미등록</span>' : won(i.amt)}</td></tr>`).join('') + '</table>'
+        : '<div class="sub">주문 내용을 찾지 못했습니다.</div>') + (p.notes.length ? `<div class="note">요청: ${esc(p.notes.join(', '))}</div>` : '') + '</div>').join('');
+    return `<div class="card${g.over ? ' overc' : ''}"><div class="person"><span>${esc(g.label)} 부분합 · ${g.people.length}명${g.over ? '<span class="badge">한도 초과</span>' : ''}</span><span>${won(g.sum)}${g.over ? ` <span class="bad">(${won(g.sum - g.limit)} 초과)</span>` : ''}</span></div>${state.limit > 0 ? barHtml(budget(g.sum, g.limit), `${g.people.length}명 한도 ${won(g.limit)}`) : ''}<div class="detail" style="margin-top:10px">${orders}</div></div>`;
+  }).join('');
   const reqs = people.filter(p => p.notes.length || p.items.some(i => i.notes.length));
   if (reqs.length) {
     h += '<div class="card"><h2>요청사항 모음</h2><table>' + reqs.map(p => {
