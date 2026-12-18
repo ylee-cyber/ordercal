@@ -900,6 +900,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveD
   renderRest();
   renderMenu();
   renderNotes();
+  $('historyDateFilter').value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   renderHistory();
   loadDraft();
   if ($('input').value.trim()) calc(); // 복원된 주문으로 결과도 다시 계산
